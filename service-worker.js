@@ -1,16 +1,16 @@
-// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.1
+// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.2
 // صفحة التطبيق: من الشبكة أولًا (تصل التحديثات فورًا)، ومن الذاكرة عند انقطاع الإنترنت
 // بقية الملفات: من الذاكرة أولًا
 
-const CACHE_NAME = 'visit-report-v6.6.1';
+const CACHE_NAME = 'visit-report-v6.6.2';
 const CACHE_FILES = [
   './',
   './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './apple-touch-icon.png',
-  './icon-maskable-512.png',
+  './app.webmanifest',
+  './logo-192.png',
+  './logo-512.png',
+  './logo-apple-180.png',
+  './logo-maskable-512.png',
   'https://unpkg.com/pizzip@3.1.6/dist/pizzip.js',
   'https://unpkg.com/pizzip@3.1.6/dist/pizzip-utils.js',
   'https://unpkg.com/docxtemplater@3.42.7/build/docxtemplater.js',
@@ -64,7 +64,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // بقية الملفات: الذاكرة أولًا
+  // ملفات التطبيق نفسه (الأيقونات والـ manifest): الشبكة أولًا
+  if (new URL(request.url).origin === self.location.origin) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' }).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
+        return response;
+      }).catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // المكتبات الخارجية: الذاكرة أولًا
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

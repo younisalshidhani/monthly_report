@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="تقرير الزيارات">
 <title>تقرير الزيارات الشهرية</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="logo-apple-180.png">
+<link rel="icon" type="image/png" href="logo-192.png">
 
 <script src="https://unpkg.com/pizzip@3.1.6/dist/pizzip.js"></script>
 <script src="https://unpkg.com/pizzip@3.1.6/dist/pizzip-utils.js"></script>
@@ -1835,8 +1835,8 @@ function showLocalNotification(title, body) {
     if (Notification.permission === 'granted') {
       new Notification(title, {
         body: body,
-        icon: 'icon-192.png',
-        badge: 'icon-192.png',
+        icon: 'logo-192.png',
+        badge: 'logo-192.png',
         lang: 'ar', dir: 'rtl',
         tag: 'visit-reminder',
         requireInteraction: false,
@@ -1917,8 +1917,8 @@ async function scheduleNextNotification() {
       
       await reg.showNotification('⏰ تذكير: تقرير الزيارات', {
         body: getNotificationMessage(),
-        icon: 'icon-192.png',
-        badge: 'icon-192.png',
+        icon: 'logo-192.png',
+        badge: 'logo-192.png',
         tag: 'scheduled-reminder',
         lang: 'ar', dir: 'rtl',
         showTrigger: new TimestampTrigger(nextTime.getTime()),
@@ -2562,7 +2562,7 @@ function dismissInstall() {
 }
 
 // ========== Service Worker ==========
-const APP_VERSION = '6.6.1';
+const APP_VERSION = '6.6.2';
 if ('serviceWorker' in navigator) {
   // إن كان التطبيق يعمل بنسخة سابقة، نعيد التحميل مرة واحدة فور وصول النسخة الجديدة
   const hadController = !!navigator.serviceWorker.controller;
