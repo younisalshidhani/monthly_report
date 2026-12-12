@@ -1,8 +1,8 @@
-// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.0
+// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.1
 // صفحة التطبيق: من الشبكة أولًا (تصل التحديثات فورًا)، ومن الذاكرة عند انقطاع الإنترنت
 // بقية الملفات: من الذاكرة أولًا
 
-const CACHE_NAME = 'visit-report-v6.6.0';
+const CACHE_NAME = 'visit-report-v6.6.1';
 const CACHE_FILES = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CACHE_FILES = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
+  './icon-maskable-512.png',
   'https://unpkg.com/pizzip@3.1.6/dist/pizzip.js',
   'https://unpkg.com/pizzip@3.1.6/dist/pizzip-utils.js',
   'https://unpkg.com/docxtemplater@3.42.7/build/docxtemplater.js',
