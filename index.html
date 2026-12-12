@@ -950,8 +950,6 @@
 
   /* ========== مهمة عمل خارج المديرية ========== */
   .mission-row { border-top: 1px dashed var(--border); padding-top: 12px; }
-  .dept-toggle.active { background: #f0fdf4; border-color: var(--success); }
-  .dept-toggle.active .toggle-box { background: var(--success); border-color: var(--success); }
   .mission-toggle.active { background: #eff6ff; border-color: #2563eb; }
   .mission-toggle.active .toggle-box { background: #2563eb; border-color: #2563eb; }
   .mission-fields { margin-top: 8px; padding: 10px; background: #f8fafc; border-radius: 10px; border: 1px solid #bfdbfe; }
@@ -1397,6 +1395,12 @@ const DEFAULT_METHODS = [
   'الدرس النموذجي',
 ];
 
+// «القسم» خيار ثابت في قائمتي المدرسة المقررة والمزارة فعلًا
+const DEPT = 'القسم';
+const schoolOptionsHtml = () =>
+  schools.filter(s => s !== DEPT).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
+  `<option value="${DEPT}">🏢 ${DEPT}</option>`;
+
 // ========== الحالة ==========
 let profile = JSON.parse(localStorage.getItem('vr_profile') || 'null');
 let schools = JSON.parse(localStorage.getItem('vr_schools') || '[]');
@@ -1566,15 +1570,14 @@ function removeSchool(idx) {
 function refreshSchoolDropdowns() {
   document.querySelectorAll('.school-select-planned').forEach(sel => {
     const current = sel.value;
-    sel.innerHTML = '<option value="">— اختر مدرسة —</option>' +
-      schools.map(s => `<option value="${escapeHtml(s)}" ${s === current ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+    sel.innerHTML = '<option value="">— اختر مدرسة —</option>' + schoolOptionsHtml();
+    sel.value = current;
   });
   document.querySelectorAll('.school-select-actual').forEach(sel => {
     const current = sel.value;
-    sel.innerHTML = '<option value="">— اختر مدرسة —</option>' +
-      schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
+    sel.innerHTML = '<option value="">— اختر مدرسة —</option>' + schoolOptionsHtml() +
       '<option value="__OTHER__">📝 أخرى (اكتب يدويًا)</option>';
-    if (current === '__OTHER__' || schools.includes(current)) sel.value = current;
+    if (current === '__OTHER__' || current === DEPT || schools.includes(current)) sel.value = current;
   });
 }
 
@@ -2007,7 +2010,6 @@ function renderDays() {
     supervision_methods: '',
     e_followup_mark: '',
     teacher_followup: '',
-    dept_mark: '',
     mission_mark: '',
     mission_place: '',
     mission_event: '',
@@ -2020,11 +2022,9 @@ function renderDays() {
 }
 
 function buildDayCard(v, idx) {
-  const plannedOptions = '<option value="">— اختر مدرسة —</option>' +
-    schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  const plannedOptions = '<option value="">— اختر مدرسة —</option>' + schoolOptionsHtml();
   
-  const actualOptions = '<option value="">— اختر مدرسة —</option>' +
-    schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
+  const actualOptions = '<option value="">— اختر مدرسة —</option>' + schoolOptionsHtml() +
     '<option value="__OTHER__">📝 أخرى (اكتب يدويًا)</option>';
   
   return `
@@ -2094,13 +2094,9 @@ function buildDayCard(v, idx) {
         </div>
 
         <div class="field-row mission-row">
-          <div class="toggle-mark dept-toggle" id="dept-mark-${idx}" onclick="toggleDept(${idx}, this)" style="margin-bottom:8px;">
-            <div class="toggle-box">✓</div>
-            <div class="toggle-label">🏢 في القسم</div>
-          </div>
           <div class="toggle-mark mission-toggle" id="mission-mark-${idx}" onclick="toggleMission(${idx}, this)">
             <div class="toggle-box">✓</div>
-            <div class="toggle-label">🚗 مهمة عمل خارج المديرية (لا قسم ولا مدرسة)</div>
+            <div class="toggle-label">🚗 مهمة عمل خارج المديرية</div>
           </div>
           <div class="mission-fields" id="mission-fields-${idx}" style="display:none;">
             <div class="field-label">📍 المكان <span class="req">*</span></div>
@@ -2133,6 +2129,10 @@ function onActualSchoolChange(idx, value) {
     otherInput.style.display = 'none';
     otherInput.value = '';
     currentVisits[idx].actual_school = value;
+    if (value === DEPT && currentVisits[idx].mission_mark === '√') {
+      currentVisits[idx].mission_mark = '';
+      applyMissionUI(idx);
+    }
     currentVisits[idx].actual_school_other = '';
   }
   markCardHasData(idx);
@@ -2175,7 +2175,7 @@ function hasAnyData(v) {
   return v.planned_school || v.actual_school || v.actual_school_other || v.school_visit_mark ||
          v.supervisory_visits_count || v.supervision_methods ||
          v.e_followup_mark || v.teacher_followup ||
-         v.dept_mark || v.mission_mark || v.mission_place || v.mission_event || v.mission_notes;
+         v.mission_mark || v.mission_place || v.mission_event || v.mission_notes;
 }
 
 function updateStats() {
@@ -2245,6 +2245,10 @@ function loadDraft() {
   renderDays();
   setTimeout(() => {
     saved.forEach((v, i) => {
+      if (v.dept_mark === '√') {
+        if (!v.actual_school && !v.actual_school_other) v.actual_school = DEPT;
+        delete v.dept_mark;
+      }
       if (i >= currentVisits.length) return;
       currentVisits[i] = { ...currentVisits[i], ...v };
       const card = document.getElementById(`card-${i}`);
@@ -2746,7 +2750,7 @@ function applyPlan(list) {
   // إضافة المدارس الجديدة للقائمة
   let added = 0;
   for (const sName of nonEmpty) {
-    if (!schools.includes(sName)) { schools.push(sName); added++; }
+    if (sName !== DEPT && !schools.includes(sName)) { schools.push(sName); added++; }
   }
   if (added > 0) localStorage.setItem('vr_schools', JSON.stringify(schools));
   
@@ -2892,8 +2896,6 @@ function cleanupSchools() {
 const DEFAULT_MISSION_EVENTS = ['ورشة تدريبية', 'اجتماع', 'اجتماع الوحدة', 'حلقة نقاشية', 'لجنة', 'ملتقى'];
 
 function applyMissionUI(idx) {
-  const dept = document.getElementById(`dept-mark-${idx}`);
-  if (dept) dept.classList.toggle('active', currentVisits[idx]?.dept_mark === '√');
   const on = currentVisits[idx]?.mission_mark === '√';
   const mark = document.getElementById(`mission-mark-${idx}`);
   const fields = document.getElementById(`mission-fields-${idx}`);
@@ -2904,7 +2906,11 @@ function applyMissionUI(idx) {
 function toggleMission(idx, btn) {
   const v = currentVisits[idx];
   v.mission_mark = v.mission_mark === '√' ? '' : '√';
-  if (v.mission_mark === '√') v.dept_mark = '';
+  if (v.mission_mark === '√' && v.actual_school === DEPT) {
+    v.actual_school = '';
+    const sel = document.querySelector(`#card-${idx} .school-select-actual`);
+    if (sel) sel.value = '';
+  }
   applyMissionUI(idx);
   if (v.mission_mark === '√') {
     // اقتراح: نسخ المكان والفعالية من يوم المهمة السابق مباشرةً (لتسهيل الأيام المتتالية)
@@ -2918,16 +2924,6 @@ function toggleMission(idx, btn) {
     const placeInput = document.getElementById(`mission-place-${idx}`);
     if (placeInput && !placeInput.value) placeInput.focus();
   }
-  markCardHasData(idx);
-  updateStats();
-  markActivity();
-}
-
-function toggleDept(idx, btn) {
-  const v = currentVisits[idx];
-  v.dept_mark = v.dept_mark === '√' ? '' : '√';
-  if (v.dept_mark === '√') v.mission_mark = '';
-  applyMissionUI(idx);
   markCardHasData(idx);
   updateStats();
   markActivity();
