@@ -1,7 +1,7 @@
-// Service Worker لتطبيق تقرير الزيارات الشهرية - v5.6.0
+// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.0.0
 // يُتيح العمل دون إنترنت ويعالج الإشعارات المجدولة
 
-const CACHE_NAME = 'visit-report-v5.6.0';
+const CACHE_NAME = 'visit-report-v6.0.0';
 const CACHE_FILES = [
   './',
   './index.html',
