@@ -1414,6 +1414,7 @@
         <input type="text" class="field-input" id="profileDept">
       </div>
       <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="saveProfileFromModal()">حفظ</button>
+      <div id="appVersionLabel" style="text-align:center; font-size:12px; color:var(--text-muted); margin-top:12px;"></div>
     </div>
   </div>
 </div>
@@ -1586,6 +1587,7 @@ function openProfileModal() {
   document.getElementById('profileFileNo').value = profile?.file_number || '';
   document.getElementById('profileJobTitle').value = profile?.job_title || '';
   document.getElementById('profileDept').value = profile?.department || '';
+  document.getElementById('appVersionLabel').textContent = `إصدار التطبيق: ${APP_VERSION}`;
   document.getElementById('profileModal').classList.add('open');
 }
 
@@ -2560,9 +2562,24 @@ function dismissInstall() {
 }
 
 // ========== Service Worker ==========
+const APP_VERSION = '6.6.0';
 if ('serviceWorker' in navigator) {
+  // إن كان التطبيق يعمل بنسخة سابقة، نعيد التحميل مرة واحدة فور وصول النسخة الجديدة
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadedForUpdate) return;
+    reloadedForUpdate = true;
+    try { flushAutosave(); } catch (e) {}
+    location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').catch(err => {
+    navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(reg => {
+      // البحث عن تحديث كلما عاد المستخدم للتطبيق
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(err => {
       console.warn('Service Worker لم يتم تسجيله:', err);
     });
   });
