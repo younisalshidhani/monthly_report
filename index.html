@@ -2436,7 +2436,7 @@ function generateReport() {
   
   try {
     const blob = buildReportBlob();
-    const filename = `تقرير_${ARABIC_MONTHS[currentMonth]}_${currentYear}.docx`;
+    const filename = `تقرير ${ARABIC_MONTHS[currentMonth]} - ${shortName(profile.supervisor_name)}.docx`;
     saveAs(blob, filename);
     showToast(`✓ تم تنزيل: ${filename}`, 'success');
     markActivity();
@@ -2447,6 +2447,13 @@ function generateReport() {
 }
 
 // ========== Helpers ==========
+// الاسم المختصر لأسماء الملفات: أول كلمة وآخر كلمة من الاسم الكامل (يونس بن ناصر بن سالم الشيذاني ← يونس الشيذاني)
+function shortName(full) {
+  const words = cleanArabic(full || '').split(' ').filter(Boolean);
+  if (words.length <= 2) return words.join(' ');
+  return `${words[0]} ${words[words.length - 1]}`;
+}
+
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
 }
@@ -3164,7 +3171,7 @@ function exportFiles(which) {
     }
     if (which === 'mission' || which === 'both') {
       const blob = buildMissionBlob();
-      const filename = `مهمة_عمل_${monthName}_${currentYear}.docx`;
+      const filename = `مهمة عمل ${monthName} - ${shortName(profile.supervisor_name)}.docx`;
       // تأخير بسيط عند تنزيل ملفين حتى لا يمنع المتصفح التنزيل الثاني
       setTimeout(() => {
         saveAs(blob, filename);
