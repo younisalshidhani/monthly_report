@@ -3219,8 +3219,21 @@ function importBackup(input) {
 const FB_VER = '10.14.1';
 const cloud = { auth: null, db: null, user: null, status: 'off', msg: '', pushTimer: null, busy: false, ready: false };
 
+// إعدادات مشروع Firebase المدمجة: ليست سرية (تُعرض في أي تطبيق ويب يستخدم Firebase)،
+// والحماية تفرضها قواعد Firestore على خوادم Google، فلا يصل للبيانات إلا الحساب المسموح له
+const BUILTIN_FB_CONFIG = {
+  apiKey: 'AIzaSyCxeM6q92bgdo1bveS4AuWRXIrAXJljCEM',
+  authDomain: 'visit-report-ee87a.firebaseapp.com',
+  projectId: 'visit-report-ee87a',
+  storageBucket: 'visit-report-ee87a.firebasestorage.app',
+  messagingSenderId: '1030268344082',
+  appId: '1:1030268344082:web:8ba06de8dc0c62206e45cb',
+};
+
 function getFbConfig() {
-  try { return JSON.parse(localStorage.getItem('vr_firebase_config') || 'null'); } catch (e) { return null; }
+  try {
+    return JSON.parse(localStorage.getItem('vr_firebase_config') || 'null') || BUILTIN_FB_CONFIG;
+  } catch (e) { return BUILTIN_FB_CONFIG; }
 }
 
 // يقبل نص firebaseConfig كما تنسخه من Firebase (كود JavaScript أو JSON)
@@ -3549,7 +3562,10 @@ function renderCloudModal() {
     html += `<button class="btn btn-primary" onclick="cloudSync()">🔄 مزامنة الآن</button>
              <button class="btn btn-tertiary" onclick="cloudSignOut()">تسجيل الخروج</button>`;
   }
-  html += `<button class="btn btn-tertiary" style="color:var(--danger);" onclick="removeFbConfig()">إلغاء ربط Firebase من هذا الجهاز</button></div>`;
+  if (localStorage.getItem('vr_firebase_config')) {
+    html += `<button class="btn btn-tertiary" style="color:var(--danger);" onclick="removeFbConfig()">إلغاء ربط Firebase من هذا الجهاز</button>`;
+  }
+  html += `</div>`;
   body.innerHTML = html;
 }
 
