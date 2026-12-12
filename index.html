@@ -1033,11 +1033,11 @@
     </div>
     <div class="welcome-field">
       <label>المسمى الوظيفي</label>
-      <input type="text" id="welcomeJobTitle" placeholder="مثلاً: مشرف فيزياء">
+      <input type="text" id="welcomeJobTitle" placeholder="مثلاً: مشرف فيزياء" value="مشرف فيزياء">
     </div>
     <div class="welcome-field">
       <label>الدائرة أو القسم التابع له</label>
-      <input type="text" id="welcomeDept" placeholder="مثلاً: دائرة تطوير الأداء المدرسي/ قسم إشراف العلوم التطبيقية">
+      <input type="text" id="welcomeDept" placeholder="مثلاً: دائرة تطوير الأداء المدرسي/ قسم إشراف العلوم التطبيقية" value="دائرة تطوير الأداء المدرسي/ قسم إشراف العلوم التطبيقية">
     </div>
     <button class="welcome-btn" onclick="saveProfile()">حفظ والبدء</button>
     <button class="welcome-cloud-link" onclick="openCloudModal()">☁️ لديك بيانات في السحابة؟ سجّل الدخول لاستعادتها</button>
@@ -1477,7 +1477,15 @@ const schoolOptionsHtml = () =>
   `<option value="${HOLIDAY}">🌴 ${HOLIDAY}</option>`;
 
 // ========== الحالة ==========
+const DEFAULT_JOB_TITLE = 'مشرف فيزياء';
+const DEFAULT_DEPARTMENT = 'دائرة تطوير الأداء المدرسي/ قسم إشراف العلوم التطبيقية';
+
 let profile = JSON.parse(localStorage.getItem('vr_profile') || 'null');
+if (profile && (!profile.job_title || !profile.department)) {
+  profile.job_title = profile.job_title || DEFAULT_JOB_TITLE;
+  profile.department = profile.department || DEFAULT_DEPARTMENT;
+  localStorage.setItem('vr_profile', JSON.stringify(profile));
+}
 let schools = JSON.parse(localStorage.getItem('vr_schools') || '[]');
 
 // تنظيف الملف الشخصي والمدارس من النصوص المعطوبة (Unicode forms)
@@ -3106,8 +3114,8 @@ function buildMissionBlob() {
   doc.render({
     supervisor_name: profile.supervisor_name || '',
     file_number: profile.file_number || '',
-    job_title: profile.job_title || '',
-    department: profile.department || '',
+    job_title: profile.job_title || DEFAULT_JOB_TITLE,
+    department: profile.department || DEFAULT_DEPARTMENT,
     missions: missions,
   });
   return doc.getZip().generate({
@@ -3134,13 +3142,13 @@ function openExportModal() {
     : 'لا توجد أيام مهمة عمل هذا الشهر';
   if (has) {
     const incomplete = currentVisits.filter(v => v.mission_mark === '√' && (!v.mission_place?.trim() || !v.mission_event?.trim())).length;
-    const missingProfile = !profile.file_number || !profile.job_title || !profile.department;
+    const missingProfile = !profile.file_number;
     preview.innerHTML = `<strong>🚗 معاينة استمارة مهمة العمل</strong>
       <table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>المكان</th><th>الفعالية</th></tr>
       ${missions.map(m => `<tr><td>${m.n}</td><td>${escapeHtml(m.days)}</td><td>${escapeHtml(m.dates)}</td><td>${escapeHtml(m.place)}</td><td>${escapeHtml(m.event)}</td></tr>`).join('')}
       </table>
       ${incomplete ? `<div style="color:#b45309;margin-top:6px;">⚠️ ${incomplete} يوم ينقصه المكان أو الفعالية (سيُترك فارغًا)</div>` : ''}
-      ${missingProfile ? `<div style="color:#b45309;margin-top:6px;">⚠️ رقم الملف أو المسمى الوظيفي أو الدائرة غير مكتمل في «بياناتي» 👤</div>` : ''}`;
+      ${missingProfile ? `<div style="color:#b45309;margin-top:6px;">⚠️ رقم الملف فارغ — أدخله مرة واحدة من «بياناتي» 👤 (يُحفظ في السحابة لكل أجهزتك)</div>` : ''}`;
     preview.style.display = 'block';
   } else {
     preview.style.display = 'none';
@@ -3495,6 +3503,10 @@ window.onVrDirty = scheduleCloudPush;
 function reloadStateFromStorage(keys) {
   try {
     profile = JSON.parse(localStorage.getItem('vr_profile') || 'null') || profile;
+    if (profile) {
+      profile.job_title = profile.job_title || DEFAULT_JOB_TITLE;
+      profile.department = profile.department || DEFAULT_DEPARTMENT;
+    }
     schools = JSON.parse(localStorage.getItem('vr_schools') || '[]');
     methods = JSON.parse(localStorage.getItem('vr_methods') || 'null') || methods;
   } catch (e) { console.warn(e); }
