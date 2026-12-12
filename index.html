@@ -956,6 +956,8 @@
   .mission-fields .field-label { margin-top: 8px; }
   .mission-fields .field-label:first-child { margin-top: 0; }
   .day-card.mission { border-color: #2563eb; }
+  .day-card.holiday { border-color: #94a3b8; opacity: 0.75; }
+  .day-card.holiday .day-header { background: linear-gradient(135deg, #475569, #64748b); }
   .day-badge.mission-badge { background: #2563eb; border-color: #93c5fd; }
 
   /* ========== نافذة التصدير ========== */
@@ -1097,7 +1099,7 @@
   <div class="stats-strip">
     <div class="stat-pill">
       <div class="stat-num" id="statDays">0</div>
-      <div class="stat-label">أيام العمل</div>
+      <div class="stat-label" id="statDaysLabel">أيام العمل</div>
     </div>
     <div class="stat-pill">
       <div class="stat-num" id="statVisited">0</div>
@@ -1329,6 +1331,19 @@
         التقارير محفوظة تلقائيًا في جوّالك. اضغط على تقرير لفتحه أو تصديره.
       </p>
       <div id="archiveList"></div>
+      <div class="modal-section" style="margin-top:14px; padding-top:14px; border-top:1px dashed var(--border);">
+        <div class="modal-section-title">🛡️ النسخة الاحتياطية</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.7;">
+          بياناتك محفوظة داخل هذا المتصفح فقط. نزّل نسخة احتياطية شهريًا، واحفظها في مكان آمن (البريد أو التخزين السحابي)،
+          لتستعيدها عند تغيير الجوال أو مسح بيانات المتصفح.
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary" onclick="exportBackup()">⬇️ تنزيل نسخة احتياطية</button>
+          <button class="btn btn-tertiary" onclick="document.getElementById('backupFile').click()">⬆️ استعادة نسخة</button>
+        </div>
+        <input type="file" id="backupFile" accept=".json,application/json" style="display:none;" onchange="importBackup(this)">
+        <div id="lastBackupInfo" style="font-size:11px; color:var(--text-muted); margin-top:8px;"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1397,9 +1412,12 @@ const DEFAULT_METHODS = [
 
 // «القسم» خيار ثابت في قائمتي المدرسة المقررة والمزارة فعلًا
 const DEPT = 'القسم';
+// «إجازة رسمية»: يوم لا يُحتسب ضمن أيام العمل الفعلية في مقام نسبة الإنجاز
+const HOLIDAY = 'إجازة رسمية';
 const schoolOptionsHtml = () =>
-  schools.filter(s => s !== DEPT).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
-  `<option value="${DEPT}">🏢 ${DEPT}</option>`;
+  schools.filter(s => s !== DEPT && s !== HOLIDAY).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
+  `<option value="${DEPT}">🏢 ${DEPT}</option>` +
+  `<option value="${HOLIDAY}">🌴 ${HOLIDAY}</option>`;
 
 // ========== الحالة ==========
 let profile = JSON.parse(localStorage.getItem('vr_profile') || 'null');
@@ -1577,7 +1595,7 @@ function refreshSchoolDropdowns() {
     const current = sel.value;
     sel.innerHTML = '<option value="">— اختر مدرسة —</option>' + schoolOptionsHtml() +
       '<option value="__OTHER__">📝 أخرى (اكتب يدويًا)</option>';
-    if (current === '__OTHER__' || current === DEPT || schools.includes(current)) sel.value = current;
+    if (current === '__OTHER__' || current === DEPT || current === HOLIDAY || schools.includes(current)) sel.value = current;
   });
 }
 
@@ -1653,6 +1671,7 @@ function toggleMethod(idx, methodName, el) {
   // تحديث الحقل النصي
   currentVisits[idx].supervision_methods = arr.join(' – ') + (currentVisits[idx].custom_method ? ' – ' + currentVisits[idx].custom_method : '');
   markCardHasData(idx);
+  markActivity();
 }
 
 function addCustomMethod(idx, btn) {
@@ -1671,6 +1690,7 @@ function addCustomMethod(idx, btn) {
        <div class="method-text">${escapeHtml(val)} (مؤقت)</div>
      </div>`);
   markCardHasData(idx);
+  markActivity();
   showToast(`✓ أُضيف "${val}" لهذا اليوم`, 'success');
 }
 
@@ -1987,9 +2007,11 @@ function generateWorkingDays(year, month) {
 }
 
 function onMonthChange() {
+  flushAutosave();
   currentMonth = parseInt(document.getElementById('monthSelect').value);
   currentYear = parseInt(document.getElementById('yearSelect').value);
   renderDays();
+  if (localStorage.getItem(`vr_draft_${currentYear}_${currentMonth}`)) loadDraft(true);
 }
 
 function renderDays() {
@@ -2129,7 +2151,7 @@ function onActualSchoolChange(idx, value) {
     otherInput.style.display = 'none';
     otherInput.value = '';
     currentVisits[idx].actual_school = value;
-    if (value === DEPT && currentVisits[idx].mission_mark === '√') {
+    if ((value === DEPT || value === HOLIDAY) && currentVisits[idx].mission_mark === '√') {
       currentVisits[idx].mission_mark = '';
       applyMissionUI(idx);
     }
@@ -2137,6 +2159,7 @@ function onActualSchoolChange(idx, value) {
   }
   markCardHasData(idx);
   updateStats();
+  markActivity();
 }
 
 function toggleMark(idx, field, btn) {
@@ -2169,6 +2192,7 @@ function markCardHasData(idx) {
     card.classList.remove('has-data', 'visited');
   }
   card.classList.toggle('mission', v.mission_mark === '√');
+  card.classList.toggle('holiday', isHolidayDay(v));
 }
 
 function hasAnyData(v) {
@@ -2179,17 +2203,19 @@ function hasAnyData(v) {
 }
 
 function updateStats() {
-  const total = currentVisits.length;
+  const ach = calcAchievement(currentVisits);
+  const total = ach.workDays;
   // عدد الزيارات الموثقة (✓ في البوابة) — للعرض في "زيارات موثقة"
   const visited = currentVisits.filter(v => v.school_visit_mark === '√').length;
   
   // الأيام المنفذة = فيها "مدرسة مزارة فعلًا" (بغض النظر عن ✓ التوثيق)
-  const executed = currentVisits.filter(isExecutedDay).length;
+  const executed = ach.executed;
   
   // نسبة الإنجاز = المنفذة / كل الأيام (100% = لم يتغيب)
-  const pct = total > 0 ? Math.round((executed / total) * 100) : 0;
+  const pct = ach.pct;
   
   document.getElementById('statDays').textContent = total;
+  document.getElementById('statDaysLabel').textContent = ach.holidays > 0 ? `أيام العمل (−${ach.holidays} إجازة)` : 'أيام العمل';
   document.getElementById('statVisited').textContent = visited;
   document.getElementById('statPct').textContent = pct + '%';
   
@@ -2208,12 +2234,30 @@ function updateStats() {
   }
 }
 
-// ========== اليوم المنفذ ==========
-// اليوم منفذ إذا: زار مدرسة فعلًا، أو كان في مهمة عمل خارج المديرية (تُعدّ يومًا منفذًا)
+// ========== اليوم المنفذ والإجازة ==========
+function hasActualSchool(v) {
+  return !!((v.actual_school_other && v.actual_school_other.trim()) ||
+            (v.actual_school && v.actual_school.trim() && v.actual_school !== HOLIDAY));
+}
+
+// اليوم إجازة رسمية إذا اختيرت في «المزارة فعلًا»، أو كانت في الخطة المقررة ولم يُسجَّل فيه عمل
+function isHolidayDay(v) {
+  if (v.actual_school === HOLIDAY) return true;
+  return v.planned_school === HOLIDAY && !hasActualSchool(v) && v.mission_mark !== '√' && v.dept_mark !== '√';
+}
+
+// اليوم منفذ إذا: زار مدرسة، أو كان في القسم، أو في مهمة عمل خارج المديرية
 function isExecutedDay(v) {
-  const hasActualSchool = (v.actual_school_other && v.actual_school_other.trim()) ||
-                          (v.actual_school && v.actual_school.trim());
-  return !!hasActualSchool || v.mission_mark === '√' || v.dept_mark === '√';
+  if (isHolidayDay(v)) return false;
+  return hasActualSchool(v) || v.mission_mark === '√' || v.dept_mark === '√';
+}
+
+// نسبة الإنجاز = الأيام المنفذة ÷ أيام العمل الفعلية (بعد استبعاد الإجازات الرسمية)
+function calcAchievement(visits) {
+  const workDays = visits.filter(v => !isHolidayDay(v)).length;
+  const executed = visits.filter(isExecutedDay).length;
+  const holidays = visits.length - workDays;
+  return { workDays, executed, holidays, pct: workDays > 0 ? Math.round((executed / workDays) * 100) : 0 };
 }
 
 // نص يوم المهمة في عمود «الخطة المنفذة فعليًا»، كما أُدخل في التطبيق: الفعالية (المكان)
@@ -2234,7 +2278,7 @@ function saveDraft() {
   markActivity();
 }
 
-function loadDraft() {
+function loadDraft(silent) {
   const key = `vr_draft_${currentYear}_${currentMonth}`;
   const raw = localStorage.getItem(key);
   if (!raw) {
@@ -2301,7 +2345,8 @@ function loadDraft() {
       markCardHasData(i);
     });
     updateStats();
-    showToast(`✓ تم تحميل مسودة ${ARABIC_MONTHS[currentMonth]} ${currentYear}`, 'success');
+    lastAutosaveData = JSON.stringify(currentVisits);
+    if (!silent) showToast(`✓ تم تحميل مسودة ${ARABIC_MONTHS[currentMonth]} ${currentYear}`, 'success');
   }, 50);
 }
 
@@ -2449,6 +2494,9 @@ if ('serviceWorker' in navigator) {
 // ========== الأرشيف ==========
 function openArchiveModal() {
   renderArchive();
+  const lb = localStorage.getItem('vr_last_backup');
+  document.getElementById('lastBackupInfo').textContent =
+    lb ? `آخر نسخة احتياطية: ${formatRelativeTime(new Date(lb))}` : 'لم تُنزَّل أي نسخة احتياطية بعد.';
   document.getElementById('archiveModal').classList.add('open');
 }
 
@@ -2465,13 +2513,13 @@ function listDrafts() {
       // عدد الزيارات الموثقة (للعرض فقط)
       const visited = data.filter(v => v.school_visit_mark === '√').length;
       // الأيام المنفذة = فيها "مدرسة مزارة فعلًا" (للنسبة)
-      const executed = data.filter(isExecutedDay).length;
-      const total = data.length;
+      const ach = calcAchievement(data);
+      const total = ach.workDays;
       const meta = JSON.parse(localStorage.getItem(`vr_meta_${year}_${month}`) || '{}');
       drafts.push({
         key, year, month,
         visited, total,
-        pct: total > 0 ? Math.round((executed / total) * 100) : 0,
+        pct: ach.pct,
         lastSaved: meta.lastSaved || null,
         data,
       });
@@ -2530,11 +2578,8 @@ function formatRelativeTime(date) {
 function openArchiveDraft(year, month) {
   document.getElementById('monthSelect').value = month;
   document.getElementById('yearSelect').value = year;
-  onMonthChange();
-  setTimeout(() => {
-    loadDraft();
-    closeModal('archiveModal');
-  }, 100);
+  onMonthChange();   // يفتح مسودة الشهر آليًا
+  closeModal('archiveModal');
 }
 
 function generateFromArchive(year, month) {
@@ -2558,11 +2603,11 @@ function deleteArchive(year, month) {
 
 // ========== الحفظ التلقائي ==========
 let autosaveTimer = null;
-let lastAutosaveData = '';
+let lastAutosaveData = '';  // (يُعرَّف هنا ويُستخدم في التحميل والحفظ)
 
 function scheduleAutosave() {
   if (autosaveTimer) clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(performAutosave, 30000); // كل 30 ثانية بعد آخر تعديل
+  autosaveTimer = setTimeout(performAutosave, 1500); // بعد ثانية ونصف من آخر تعديل
 }
 
 function performAutosave() {
@@ -2588,6 +2633,14 @@ function performAutosave() {
   lastAutosaveData = dataStr;
   showAutosaveIndicator();
 }
+
+// حفظ فوري لأي تعديل معلَّق (عند تغيير الشهر أو إغلاق التطبيق أو الانتقال لتطبيق آخر)
+function flushAutosave() {
+  if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+  try { performAutosave(); } catch (e) { console.warn(e); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAutosave(); });
+window.addEventListener('pagehide', flushAutosave);
 
 function showAutosaveIndicator() {
   const ind = document.getElementById('autosaveIndicator');
@@ -2619,8 +2672,7 @@ function buildReportBlob() {
   // 3. نسبة الإنجاز = (الأيام المنفذة ÷ كل أيام العمل) × 100
   // اليوم منفذ = فيه "مدرسة مزارة فعلًا" (لم يتغيب)
   // علامة ✓ التوثيق في البوابة لا علاقة لها بالنسبة
-  const executedDays = currentVisits.filter(isExecutedDay).length;
-  const pct = currentVisits.length > 0 ? Math.round((executedDays / currentVisits.length) * 100) : 0;
+  const pct = calcAchievement(currentVisits).pct;
   
   // الخانات غير المعبأة تُترك فارغة
   const dashIfEmpty = (val) => {
@@ -2643,7 +2695,7 @@ function buildReportBlob() {
     date: v.date,
     day_name: v.day_name,
     planned_school: dashIfEmpty(v.planned_school),
-    actual_school: dashIfEmpty(v.actual_school_other || v.actual_school || missionText(v)),
+    actual_school: dashIfEmpty(v.actual_school_other || v.actual_school || missionText(v) || (isHolidayDay(v) ? HOLIDAY : '')),
     school_visit_mark: dashIfEmpty(v.school_visit_mark),
     supervisory_visits_count: dashIfEmpty(v.supervisory_visits_count),
     supervision_methods: dashIfEmpty(v.supervision_methods),
@@ -2712,7 +2764,8 @@ function parsePastedRow(text) {
   }
   
   parts = parts.map(p => {
-    const c = cleanArabic(p.trim());
+    let c = cleanArabic(p.trim());
+    if (/^(ال)?([إا]جاز[ةه]|عطل[ةه])( رسمي[ةه])?$/.test(c)) c = HOLIDAY;
     return hasCorruptedChars(c) ? '' : c;
   });
   while (parts.length && !parts[parts.length - 1]) parts.pop();  // حذف الخانات الفارغة في النهاية فقط
@@ -2750,7 +2803,7 @@ function applyPlan(list) {
   // إضافة المدارس الجديدة للقائمة
   let added = 0;
   for (const sName of nonEmpty) {
-    if (sName !== DEPT && !schools.includes(sName)) { schools.push(sName); added++; }
+    if (sName !== DEPT && sName !== HOLIDAY && !schools.includes(sName)) { schools.push(sName); added++; }
   }
   if (added > 0) localStorage.setItem('vr_schools', JSON.stringify(schools));
   
@@ -2906,7 +2959,7 @@ function applyMissionUI(idx) {
 function toggleMission(idx, btn) {
   const v = currentVisits[idx];
   v.mission_mark = v.mission_mark === '√' ? '' : '√';
-  if (v.mission_mark === '√' && v.actual_school === DEPT) {
+  if (v.mission_mark === '√' && (v.actual_school === DEPT || v.actual_school === HOLIDAY)) {
     v.actual_school = '';
     const sel = document.querySelector(`#card-${idx} .school-select-actual`);
     if (sel) sel.value = '';
@@ -3061,6 +3114,49 @@ function exportFiles(which) {
   }
 }
 
+// ========== النسخة الاحتياطية ==========
+function exportBackup() {
+  flushAutosave();
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith('vr_')) data[k] = localStorage.getItem(k);
+  }
+  const backup = { app: 'visit-report', version: 1, created: new Date().toISOString(), data };
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+  saveAs(blob, `نسخة_احتياطية_تقرير_الزيارات_${stamp}.json`);
+  localStorage.setItem('vr_last_backup', new Date().toISOString());
+  openArchiveModal();
+  showToast('✓ نُزّلت النسخة الاحتياطية', 'success');
+}
+
+function importBackup(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const backup = JSON.parse(reader.result);
+      if (!backup || backup.app !== 'visit-report' || typeof backup.data !== 'object') {
+        throw new Error('الملف ليس نسخة احتياطية من هذا التطبيق');
+      }
+      const keys = Object.keys(backup.data).filter(k => k.startsWith('vr_'));
+      const months = keys.filter(k => k.startsWith('vr_draft_')).length;
+      const when = backup.created ? new Date(backup.created).toLocaleDateString('ar-OM') : '—';
+      if (!confirm(`استعادة نسخة بتاريخ ${when} تضم ${months} شهر؟\n\nالأشهر الموجودة في النسخة ستحل محل نظيرتها في الجوال، وبقية بياناتك تبقى كما هي.`)) return;
+      keys.forEach(k => localStorage.setItem(k, backup.data[k]));
+      showToast('✓ تمت الاستعادة — جارٍ إعادة التحميل', 'success');
+      setTimeout(() => location.reload(), 800);
+    } catch (e) {
+      showToast(`❌ ${e.message || 'تعذّرت قراءة الملف'}`, 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
 // ========== بدء التشغيل ==========
 (function init() {
   const now = new Date();
@@ -3077,7 +3173,7 @@ function exportFiles(which) {
   // تحميل المسودة الحالية تلقائيًا (إن وُجدت)
   const key = `vr_draft_${currentYear}_${currentMonth}`;
   if (localStorage.getItem(key)) {
-    setTimeout(() => loadDraft(), 100);
+    setTimeout(() => loadDraft(true), 100);
   }
   
   // فحص التذكير بعد ثانية من الفتح
