@@ -1,8 +1,8 @@
-// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.2
+// Service Worker لتطبيق تقرير الزيارات الشهرية - v6.6.3
 // صفحة التطبيق: من الشبكة أولًا (تصل التحديثات فورًا)، ومن الذاكرة عند انقطاع الإنترنت
 // بقية الملفات: من الذاكرة أولًا
 
-const CACHE_NAME = 'visit-report-v6.6.2';
+const CACHE_NAME = 'visit-report-v6.6.3';
 const CACHE_FILES = [
   './',
   './index.html',
