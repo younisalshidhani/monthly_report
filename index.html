@@ -1481,6 +1481,23 @@ const schoolOptionsHtml = () =>
 const DEFAULT_JOB_TITLE = 'مشرف فيزياء';
 const DEFAULT_DEPARTMENT = 'دائرة تطوير الأداء المدرسي/ قسم إشراف العلوم التطبيقية';
 
+// توحيد اسم القسم: «قسم العلوم التطبيقية» ← «قسم إشراف العلوم التطبيقية»
+function fixDeptName(text) {
+  return text.replace(/قسم\s+(?:[إا]شراف\s+)?العلوم\s+التطبيقي[ةه]/g, 'قسم إشراف العلوم التطبيقية');
+}
+// يطبَّق على كل نصوص البيانات قبل تصديرها إلى Word
+const fixDeptInData = (data) => JSON.parse(fixDeptName(JSON.stringify(data)));
+
+// تصحيح الاسم في البيانات المحفوظة سابقًا (تُرفع القيمة المصححة إلى السحابة تلقائيًا)
+function fixStoredDeptName() {
+  Object.keys(localStorage).filter(k => window.__vrSync.SYNC_RE.test(k)).forEach(k => {
+    const v = localStorage.getItem(k);
+    const fixed = fixDeptName(v);
+    if (fixed !== v) localStorage.setItem(k, fixed);
+  });
+}
+fixStoredDeptName();
+
 let profile = JSON.parse(localStorage.getItem('vr_profile') || 'null');
 if (profile && (!profile.job_title || !profile.department)) {
   profile.job_title = profile.job_title || DEFAULT_JOB_TITLE;
@@ -1557,7 +1574,7 @@ function saveProfile() {
     department_head_name: cleanArabic(document.getElementById('welcomeHead').value.trim()),
     file_number: document.getElementById('welcomeFileNo').value.trim(),
     job_title: cleanArabic(document.getElementById('welcomeJobTitle').value.trim()),
-    department: cleanArabic(document.getElementById('welcomeDept').value.trim()),
+    department: fixDeptName(cleanArabic(document.getElementById('welcomeDept').value.trim())),
   };
   localStorage.setItem('vr_profile', JSON.stringify(profile));
   document.getElementById('welcomeScreen').classList.remove('show');
@@ -1600,7 +1617,7 @@ function saveProfileFromModal() {
     department_head_name: cleanArabic(document.getElementById('profileHead').value.trim()),
     file_number: document.getElementById('profileFileNo').value.trim(),
     job_title: cleanArabic(document.getElementById('profileJobTitle').value.trim()),
-    department: cleanArabic(document.getElementById('profileDept').value.trim()),
+    department: fixDeptName(cleanArabic(document.getElementById('profileDept').value.trim())),
   };
   localStorage.setItem('vr_profile', JSON.stringify(profile));
   closeModal('profileModal');
@@ -2562,7 +2579,7 @@ function dismissInstall() {
 }
 
 // ========== Service Worker ==========
-const APP_VERSION = '6.6.3';
+const APP_VERSION = '6.6.4';
 if ('serviceWorker' in navigator) {
   // إن كان التطبيق يعمل بنسخة سابقة، نعيد التحميل مرة واحدة فور وصول النسخة الجديدة
   const hadController = !!navigator.serviceWorker.controller;
@@ -2817,7 +2834,7 @@ function buildReportBlob() {
     paragraphLoop: true,
     linebreaks: true,
   });
-  doc.render(data);
+  doc.render(fixDeptInData(data));
   
   return doc.getZip().generate({
     type: 'blob',
@@ -3140,7 +3157,7 @@ function buildMissionBlob() {
   if (missions.length === 0) throw new Error('لا توجد أيام مهمة عمل في هذا الشهر');
   const zip = new PizZip(base64ToUint8Array(window.MISSION_TEMPLATE_BASE64));
   const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
-  doc.render({
+  doc.render(fixDeptInData({
     supervisor_name: profile.supervisor_name || '',
     file_number: toArabicDigits(profile.file_number || ''),
     job_title: profile.job_title || DEFAULT_JOB_TITLE,
@@ -3153,7 +3170,7 @@ function buildMissionBlob() {
       event: toArabicDigits(m.event),
       notes: toArabicDigits(m.notes),
     })),
-  });
+  }));
   return doc.getZip().generate({
     type: 'blob',
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -3538,6 +3555,7 @@ window.onVrDirty = scheduleCloudPush;
 // تحديث الشاشة بعد وصول بيانات من السحابة
 function reloadStateFromStorage(keys) {
   try {
+    fixStoredDeptName();
     profile = JSON.parse(localStorage.getItem('vr_profile') || 'null') || profile;
     if (profile) {
       profile.job_title = profile.job_title || DEFAULT_JOB_TITLE;
