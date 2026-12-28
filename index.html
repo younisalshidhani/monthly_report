@@ -2354,6 +2354,23 @@ function missionText(v) {
   return ev || pl || 'مهمة عمل خارج المديرية';
 }
 
+// ========== الانتقال عند الفتح إلى أول يوم غير معبأ ==========
+// اليوم معبأ إذا نُفّذ (مدرسة مزارة/القسم/مهمة عمل) أو كان إجازة رسمية؛ الخطة المقررة وحدها لا تكفي.
+// يتكرر الانتقال مع اكتمال التحميل والمزامنة، ويتوقف نهائيًا عند أول تفاعل من المستخدم.
+let openJumpActive = true;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, () => { openJumpActive = false; }, { capture: true, passive: true }));
+
+function jumpToFirstUnfilledDay() {
+  if (!openJumpActive) return;
+  const idx = currentVisits.findIndex(v => !isExecutedDay(v) && !isHolidayDay(v));
+  const card = document.getElementById(`card-${idx}`);
+  if (!card) return;
+  const headerHeight = document.querySelector('.app-header').offsetHeight;
+  window.scrollTo(0, Math.max(0, card.getBoundingClientRect().top + window.scrollY - headerHeight - 10));
+}
+
 // ========== الحفظ والتحميل ==========
 function saveDraft() {
   const key = `vr_draft_${currentYear}_${currentMonth}`;
@@ -2430,6 +2447,7 @@ function loadDraft(silent) {
     });
     updateStats();
     lastAutosaveData = JSON.stringify(currentVisits);
+    jumpToFirstUnfilledDay();
     if (!silent) showToast(`✓ تم تحميل مسودة ${ARABIC_MONTHS[currentMonth]} ${currentYear}`, 'success');
   }, 50);
 }
@@ -2579,7 +2597,7 @@ function dismissInstall() {
 }
 
 // ========== Service Worker ==========
-const APP_VERSION = '6.6.4';
+const APP_VERSION = '6.6.5';
 if ('serviceWorker' in navigator) {
   // إن كان التطبيق يعمل بنسخة سابقة، نعيد التحميل مرة واحدة فور وصول النسخة الجديدة
   const hadController = !!navigator.serviceWorker.controller;
@@ -3672,10 +3690,13 @@ async function removeFbConfig() {
   const key = `vr_draft_${currentYear}_${currentMonth}`;
   if (localStorage.getItem(key)) {
     setTimeout(() => loadDraft(true), 100);
+  } else {
+    jumpToFirstUnfilledDay();
   }
   
   // فحص التذكير بعد ثانية من الفتح
-  setTimeout(checkReminderOnLoad, 800);
+  // (ظهور بانر التذكير يزيح الأيام، لذا نعيد ضبط الموضع بعده)
+  setTimeout(() => { checkReminderOnLoad(); jumpToFirstUnfilledDay(); }, 800);
 })();
 </script>
 
